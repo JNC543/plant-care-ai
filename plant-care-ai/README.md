@@ -1,6 +1,12 @@
-# 🌿 AI 智慧植物辨識與健康分析（Raspberry Pi + Gemini）
+ # Plant Care 智慧植物辨識照護系統（Raspberry Pi + Gemini）
 
-> 課程：【待填：課程名稱】　｜　小組：【待填：組名／組員】
+| 項目 | 內容 |
+| --- | --- |
+| 課號 | BA5077 |
+| 課程名稱 | AIoT產品發展實作 |
+| 組別 | 第四組 |
+| 姓名 | 楊芯宇、朱家昀、林沛潁、莊芷寧、方於 |
+| 指導老師 | 劉書銘、陳炫碩 |
 
 使用者（或 Raspberry Pi 鏡頭）拍下植物照片，系統透過 AI 辨識植物種類、觀察葉片外觀、判斷健康狀態，並給出新手也能照著做的照顧建議。
 
@@ -165,15 +171,11 @@ python3 pi/pi_capture.py --loop 600 --server http://<電腦IP>:5000         # �
 
 ## 8. 展示證據
 
-> 請把檔案放進 `docs/`，並把下表的「待補」換成實際檔名或連結。
-
 | 證據 | 檔案／連結 |
 |---|---|
-| 網頁分析結果截圖 | 【待補：docs/web_result.png】 |
-| Raspberry Pi 終端機拍照與分析畫面 | 【待補：docs/pi_terminal.png】 |
-| 硬體實物照（Pi、鏡頭、擺放位置） | 【待補：docs/hardware.jpg】 |
-| Demo 影片（完整操作流程） | 【待補：docs/demo.mp4 或影片連結】 |
-| 參賽／得獎證明（若有） | 【待補或刪除此列】 |
+| 網頁分析結果 | 【evidence/web_result_test】 |
+| Raspberry Pi 終端機拍照 | 【evidence/pi_plant_photo】 |
+| Demo 影片（完整操作流程） | 【[(https://youtu.be/CYadTbmiCHA](https://youtu.be/CYadTbmiCHA))】 |
 
 ## 9. 授權與注意事項
 
