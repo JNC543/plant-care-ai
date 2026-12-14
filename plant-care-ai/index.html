@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 植物照護助手</title>
+<style>
+  :root {
+    --green: #2f7d4f;
+    --bg: #f4f8f3;
+    --card: #ffffff;
+    --text: #1f2d24;
+    --muted: #6b7b70;
+    --line: #dfe9e0;
+    --ok: #2f7d4f;
+    --warn: #c98a00;
+    --bad: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    line-height: 1.7;
+  }
+  header {
+    background: var(--green); color: #fff; padding: 28px 20px; text-align: center;
+  }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; opacity: .9; font-size: .95rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px; margin-bottom: 16px;
+  }
+  .status { font-size: .85rem; color: var(--muted); text-align: right; margin-bottom: 8px; }
+  .status b.ok { color: var(--ok); } .status b.bad { color: var(--bad); }
+
+  #drop {
+    border: 2px dashed #b9d3bf; border-radius: 12px; padding: 28px 16px;
+    text-align: center; cursor: pointer; color: var(--muted); transition: .15s;
+  }
+  #drop:hover, #drop.over { background: #eef6ee; border-color: var(--green); }
+  #preview { display: none; max-width: 100%; max-height: 340px; border-radius: 10px; margin: 0 auto; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  button {
+    font: inherit; border: 0; border-radius: 10px; padding: 11px 22px; cursor: pointer;
+  }
+  #analyzeBtn { background: var(--green); color: #fff; flex: 1; font-weight: 600; }
+  #analyzeBtn:disabled { background: #a9c4b1; cursor: not-allowed; }
+  #clearBtn { background: #e8efe9; color: var(--text); }
+
+  #loading { display: none; text-align: center; color: var(--muted); padding: 10px; }
+  .spinner {
+    width: 28px; height: 28px; border: 3px solid #cfe2d3; border-top-color: var(--green);
+    border-radius: 50%; margin: 0 auto 8px; animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #error { display: none; border-color: #efc2bb; background: #fff6f4; }
+  #error h3 { margin: 0 0 6px; color: var(--bad); font-size: 1rem; }
+  #error .stage { font-size: .8rem; color: var(--muted); }
+  #error pre { white-space: pre-wrap; word-break: break-all; font-size: .8rem;
+    background: #fff; border: 1px solid #f0d5d0; border-radius: 8px; padding: 8px; margin: 8px 0 0; }
+
+  #result { display: none; }
+  .section h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--green); }
+  .section ul { margin: 0; padding-left: 1.2em; }
+  .section p { margin: 0 0 6px; }
+  .badge {
+    display: inline-block; padding: 3px 14px; border-radius: 999px; color: #fff;
+    font-weight: 600; font-size: .95rem; margin-bottom: 8px;
+  }
+  .badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }
+  .plant-name { font-size: 1.3rem; font-weight: 700; margin: 0 0 4px; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .disclaimer { font-size: .8rem; color: var(--muted); text-align: center; margin-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌿 AI 植物照護助手</h1>
+  <p>上傳植物照片，辨識種類、觀察健康狀態，並取得照顧建議</p>
+</header>
+
+<main>
+  <div class="status" id="status">後端狀態檢查中…</div>
+
+  <div class="card">
+    <div id="drop">
+      <div id="dropText">📷 點擊選擇照片，或把照片拖曳到這裡<br><span class="muted">支援 JPG、PNG、WebP，10 MB 以下</span></div>
+      <img id="preview" alt="預覽">
+    </div>
+    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+    <div class="actions">
+      <button id="analyzeBtn" disabled>分析</button>
+      <button id="clearBtn" style="display:none">重新選擇</button>
+    </div>
+  </div>
+
+  <div id="loading" class="card"><div class="spinner"></div>AI 正在分析照片，請稍候（約 5–20 秒）…</div>
+
+  <div id="error" class="card">
+    <h3 id="errTitle">分析失敗</h3>
+    <div id="errMsg"></div>
+    <div class="stage" id="errStage"></div>
+    <pre id="errDetail" style="display:none"></pre>
+  </div>
+
+  <div id="result"></div>
+
+  <p class="disclaimer">本結果僅根據照片外觀推測，無法取代專業判斷；若植物狀況持續惡化，建議諮詢植物專家。</p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fileInput = $("fileInput"), drop = $("drop"), preview = $("preview");
+const analyzeBtn = $("analyzeBtn"), clearBtn = $("clearBtn");
+const MAX_MB = 10;
+let selectedFile = null;
+
+// ---------- 後端狀態 ----------
+fetch("/api/health").then(r => r.json()).then(h => {
+  const keyText = h.api_key_configured
+    ? '<b class="ok">API Key 已設定</b>'
+    : '<b class="bad">API Key 未設定（請檢查 .env）</b>';
+  $("status").innerHTML = `後端連線正常 ｜ ${keyText} ｜ 模型：${h.model}`;
+}).catch(() => {
+  $("status").innerHTML = '<b class="bad">無法連到後端，請確認 app.py 已啟動</b>';
+});
+
+// ---------- 選擇圖片 ----------
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => {
+  e.preventDefault(); drop.classList.remove("over");
+  if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+clearBtn.addEventListener("click", reset);
+
+function setFile(file) {
+  hideAll();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    return showError("格式不支援", "請選擇 JPG、PNG 或 WebP 圖片。", "前端檢查");
+  }
+  if (file.size > MAX_MB * 1024 * 1024) {
+    return showError("圖片太大", `請使用 ${MAX_MB} MB 以下的照片。`, "前端檢查");
+  }
+  selectedFile = file;
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = "block";
+  $("dropText").style.display = "none";
+  analyzeBtn.disabled = false;
+  clearBtn.style.display = "inline-block";
+}
+
+function reset() {
+  selectedFile = null; fileInput.value = "";
+  preview.style.display = "none"; $("dropText").style.display = "block";
+  analyzeBtn.disabled = true; clearBtn.style.display = "none";
+  hideAll();
+}
+
+function hideAll() {
+  $("error").style.display = "none";
+  $("result").style.display = "none";
+  $("loading").style.display = "none";
+}
+
+// ---------- 分析 ----------
+analyzeBtn.addEventListener("click", async () => {
+  if (!selectedFile) return;
+  hideAll();
+  $("loading").style.display = "block";
+  analyzeBtn.disabled = true;
+
+  const form = new FormData();
+  form.append("image", selectedFile);
+
+  try {
+    const res = await fetch("/api/analyze", { method: "POST", body: form });
+    const type = res.headers.get("content-type") || "";
+    if (!type.includes("application/json")) {
+      // 這就是原本「Unexpected token '<'」的情況：收到的不是 JSON
+      const text = await res.text();
+      throw { title: "後端回應格式不正確", msg: `HTTP ${res.status}，收到的不是 JSON。`,
+              stage: "前端 → 後端", detail: text.slice(0, 300) };
+    }
+    const data = await res.json();
+    if (!data.ok) {
+      throw { title: "分析失敗", msg: data.error, stage: `錯誤階段：${data.stage}`, detail: data.detail };
+    }
+    renderResult(data.result);
+  } catch (e) {
+    if (e && e.msg) showError(e.title, e.msg, e.stage, e.detail);
+    else showError("無法連線", "請確認後端 (app.py) 是否正在執行。", "前端 → 後端", String(e));
+  } finally {
+    $("loading").style.display = "none";
+    analyzeBtn.disabled = false;
+  }
+});
+
+// ---------- 顯示錯誤 ----------
+function showError(title, msg, stage, detail) {
+  $("errTitle").textContent = title;
+  $("errMsg").textContent = msg;
+  $("errStage").textContent = stage || "";
+  const pre = $("errDetail");
+  pre.style.display = detail ? "block" : "none";
+  pre.textContent = detail || "";
+  $("error").style.display = "block";
+}
+
+// ---------- 顯示結果（一律用 textContent，避免注入） ----------
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function listSection(title, items) {
+  const card = el("div", "card section");
+  card.appendChild(el("h3", "", title));
+  const ul = el("ul");
+  (items || []).forEach(t => ul.appendChild(el("li", "", t)));
+  if (!ul.children.length) ul.appendChild(el("li", "muted", "（無）"));
+  card.appendChild(ul);
+  return card;
+}
+
+function renderResult(r) {
+  const box = $("result");
+  box.innerHTML = "";
+
+  if (r.is_plant === false) {
+    const c = el("div", "card section");
+    c.appendChild(el("h3", "", "沒有辨識到植物"));
+    c.appendChild(el("p", "", r.note || "請換一張更清楚、包含植物的照片再試一次。"));
+    box.appendChild(c);
+    box.style.display = "block";
+    return;
+  }
+
+  const id = r.identification || {};
+  const c1 = el("div", "card section");
+  c1.appendChild(el("h3", "", "一、植物辨識"));
+  c1.appendChild(el("p", "plant-name", id.best_guess || "無法確定"));
+  if (id.confidence) c1.appendChild(el("p", "muted", `信心程度：${id.confidence}`));
+  if (id.reason) c1.appendChild(el("p", "", id.reason));
+  if ((id.candidates || []).length) c1.appendChild(el("p", "muted", "其他可能：" + id.candidates.join("、")));
+  box.appendChild(c1);
+
+  box.appendChild(listSection("二、外觀觀察", r.appearance));
+
+  const h = r.health || {};
+  const c3 = el("div", "card section");
+  c3.appendChild(el("h3", "", "三、健康狀態"));
+  const level = h.status === "看起來健康" ? "ok" : h.status === "有明顯異常" ? "bad" : "warn";
+  c3.appendChild(el("span", "badge " + level, h.status || "無法判斷"));
+  if (h.basis) c3.appendChild(el("p", "", h.basis));
+  box.appendChild(c3);
+
+  box.appendChild(listSection("四、可能原因", r.possible_causes));
+  box.appendChild(listSection("五、照顧建議", r.care_advice));
+  if ((r.follow_up_questions || []).length) box.appendChild(listSection("需要你補充的資訊", r.follow_up_questions));
+  if (r.note) { const n = el("div", "card section"); n.appendChild(el("p", "muted", r.note)); box.appendChild(n); }
+
+  box.style.display = "block";
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+</script>
+</body>
+</html>
