@@ -173,8 +173,8 @@ python3 pi/pi_capture.py --loop 600 --server http://<電腦IP>:5000         # �
 
 | 證據 | 檔案／連結 |
 |---|---|
-| 網頁分析結果 | ![(./evidence/pi_plant_photo.jpg)] |
-| Raspberry Pi 終端機拍照 | ![evidence/pi_plant_photo] |
+| 網頁分析結果 | ![web_result_test.mp4](./evidence/web_result_test.mp4) |
+| Raspberry Pi 終端機拍照 | ![evidence/pi_plant_photo](./evidence/pi_plant_photo.jpg) |
 | Demo 影片（完整操作流程） | 【[(https://youtu.be/CYadTbmiCHA](https://youtu.be/CYadTbmiCHA))】 |
 
 ## 9. 授權與注意事項
